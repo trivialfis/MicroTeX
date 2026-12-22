@@ -2,8 +2,8 @@
 
 using namespace tex;
 
-Char::Char(wchar_t c, const Font* f, int fc, const sptr<Metrics>& m)
-    : _c(c), _fontCode(fc), _font(f), _m(m), _cf(new CharFont(_c, _fontCode)) {}
+Char::Char(wchar_t c, int fc, const sptr<Metrics>& m)
+    : _c(c), _fontCode(fc), _m(m), _cf(new CharFont(_c, _fontCode)) {}
 
 Extension::~Extension() {
   if (hasTop()) delete _top;

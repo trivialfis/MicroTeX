@@ -9,7 +9,7 @@
 #include "core/core.h"
 #include "core/formula.h"
 #include "fonts/fonts.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -200,9 +200,6 @@ public:
  */
 class OvalAtom : public FBoxAtom {
 public:
-  static float _multiplier;
-  static float _diameter;
-
   OvalAtom() = delete;
 
   explicit OvalAtom(const sptr<Atom>& base) : FBoxAtom(base) {}
@@ -210,7 +207,7 @@ public:
   sptr<Box> createBox(Environment& env) override {
     auto x = FBoxAtom::createBox(env);
     auto box = std::dynamic_pointer_cast<FramedBox>(x);
-    return sptrOf<OvalBox>(box, _multiplier, _diameter);
+    return sptrOf<OvalBox>(box, 0.5f, 0.f);
   }
 
   __decl_clone(OvalAtom)

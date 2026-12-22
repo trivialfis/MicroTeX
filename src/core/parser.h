@@ -30,7 +30,6 @@ private:
   int _group;
   int _atIsLetter;
   bool _insertion;
-  bool _arrayMode;
   bool _isMathMode;
   bool _isPartial;
   bool _hideUnknownChar;
@@ -91,7 +90,6 @@ private:
 
   void preprocess(std::wstring& cmd, Args& args, int& pos);
 
-  void preprocessNewCmd(std::wstring& cmd, Args& args, int& pos);
 
   void inflateNewCmd(std::wstring& cmd, Args& args, int& pos);
 
@@ -105,8 +103,6 @@ private:
   );
 
 public:
-  static bool _isLoading;
-
   Formula* _formula;
 
   /**
@@ -214,7 +210,7 @@ public:
   inline bool isAtLetter() const { return (_atIsLetter != 0); }
 
   /** Test if the parser is used to parse an array or not */
-  inline bool isArrayMode() const { return _arrayMode; }
+  bool isArrayMode() const;
 
   /** Test if the parser is in math mode  */
   inline bool isMathMode() const { return _isMathMode; }

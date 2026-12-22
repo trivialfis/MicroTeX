@@ -5,22 +5,12 @@
 using namespace std;
 using namespace tex;
 
-color MatrixAtom::LINE_COLOR = transparent;
-
-map<wstring, wstring> MatrixAtom::_colspeReplacement;
-
 SpaceAtom MatrixAtom::_hsep(UnitType::em, 1.f, 0.f, 0.f);
 SpaceAtom MatrixAtom::_semihsep(UnitType::em, 0.5f, 0.f, 0.f);
 SpaceAtom MatrixAtom::_vsep_in(UnitType::ex, 0.f, 1.f, 0.f);
 SpaceAtom MatrixAtom::_vsep_ext_top(UnitType::ex, 0.f, 0.5f, 0.f);
 SpaceAtom MatrixAtom::_vsep_ext_bot(UnitType::ex, 0.f, 0.5f, 0.f);
 SpaceAtom MatrixAtom::_align(SpaceType::medMuSkip);
-
-sptr<Box> MatrixAtom::_nullbox(new StrutBox(0.f, 0.f, 0.f, 0.f));
-
-void MatrixAtom::defineColumnSpecifier(const wstring& rep, const wstring& spe) {
-  _colspeReplacement[rep] = spe;
-}
 
 void MatrixAtom::parsePositions(wstring opt, vector<Alignment>& lpos) {
   int len = opt.length();
@@ -99,21 +89,8 @@ void MatrixAtom::parsePositions(wstring opt, vector<Alignment>& lpos) {
       case ' ':
       case '\t':
         break;
-      default: {
-        int spos = len + 1;
-        bool hasrep = false;
-        while (--spos > pos) {
-          auto it = _colspeReplacement.find(opt.substr(pos, spos - pos));
-          if (it != _colspeReplacement.end()) {
-            hasrep = true;
-            opt.insert(spos, it->second);
-            len = opt.length();
-            pos = spos - 1;
-            break;
-          }
-        }
-        if (!hasrep) lpos.push_back(Alignment::center);
-      }
+      default:
+        lpos.push_back(Alignment::center);
         break;
     }
     pos++;
@@ -124,9 +101,9 @@ void MatrixAtom::parsePositions(wstring opt, vector<Alignment>& lpos) {
   if (lpos.empty()) lpos.push_back(Alignment::center);
 }
 
-float* MatrixAtom::getColumnSep(Environment& env, float width) {
+vector<float> MatrixAtom::getColumnSep(Environment& env, float width) {
   const int cols = _matrix->cols();
-  auto* arr = new float[cols + 1]();
+  vector<float> arr(cols + 1);
   sptr<Box> Align, AlignSep, Hsep;
   float h, w = env.getTextWidth();
   int i = 0;
@@ -234,7 +211,7 @@ float* MatrixAtom::getColumnSep(Environment& env, float width) {
 
 void MatrixAtom::recalculateLine(
   const int rows,
-  sptr<Box>** boxarr,
+  vector<vector<sptr<Box>>>& boxarr,
   vector<sptr<Atom>>& multiRows,
   float* height,
   float* depth,
@@ -399,14 +376,12 @@ void MatrixAtom::applyCell(WrapperBox& box, int i, int j) {
 
 sptr<Box> MatrixAtom::createBox(Environment& e) {
   Environment& env = e;
+  auto nullbox = sptrOf<StrutBox>(0.f, 0.f, 0.f, 0.f);
   const int rows = _matrix->rows();
   const int cols = _matrix->cols();
 
-  auto* lineDepth = new float[rows]();
-  auto* lineHeight = new float[rows]();
-  auto* colWidth = new float[cols]();
-  auto** boxarr = new sptr<Box>* [rows]();
-  for (int i = 0; i < rows; i++) boxarr[i] = new sptr<Box>[cols]();
+  vector<float> lineDepth(rows), lineHeight(rows), colWidth(cols);
+  vector<vector<sptr<Box>>> boxarr(rows, vector<sptr<Box>>(cols));
 
   float matW = 0;
   float drt = env.getTeXFont()->getDefaultRuleThickness(env.getStyle());
@@ -428,13 +403,13 @@ sptr<Box> MatrixAtom::createBox(Environment& e) {
     const int size = _matrix->_array[i].size();
     for (int j = 0; j < cols; j++) {
       if (j >= size) {
-        // If current row is not full-filled, fill the row with _nullbox
-        for (int k = j; k < cols; k++) boxarr[i][k] = _nullbox;
+        // If current row is not full-filled, fill the row with nullbox
+        for (int k = j; k < cols; k++) boxarr[i][k] = nullbox;
         break;
       }
 
       sptr<Atom> atom = _matrix->_array[i][j];
-      boxarr[i][j] = (atom == nullptr) ? _nullbox : atom->createBox(env);
+      boxarr[i][j] = (atom == nullptr) ? nullbox : atom->createBox(env);
       if (atom != nullptr && atom->_type == AtomType::interText) {
         boxarr[i][j]->_type = AtomType::interText;
       }
@@ -463,7 +438,7 @@ sptr<Box> MatrixAtom::createBox(Environment& e) {
   for (int j = 0; j < cols; j++) matW += colWidth[j];
 
   // The horizontal separator's width
-  float* Hsep = getColumnSep(env, matW);
+  auto Hsep = getColumnSep(env, matW);
 
   for (auto& i : listMultiCol) {
     auto* multi = (MulticolumnAtom*) i.get();
@@ -490,9 +465,9 @@ sptr<Box> MatrixAtom::createBox(Environment& e) {
 
   auto Vsep = _vsep_in.createBox(env);
   // Recalculate the height of the row
-  recalculateLine(rows, boxarr, listMultiRow, lineHeight, lineDepth, drt, Vsep->_height);
+  recalculateLine(rows, boxarr, listMultiRow, lineHeight.data(), lineDepth.data(), drt, Vsep->_height);
 
-  auto* vb = new VBox();
+  auto vb = sptrOf<VBox>();
   float totalHeight = 0;
   float Vspace = Vsep->_height / 2;
 
@@ -523,7 +498,7 @@ sptr<Box> MatrixAtom::createBox(Environment& e) {
               boxarr[i][j], colWidth[j], lineHeight[i], lineDepth[i], _position[j]  //
             );
           } else {
-            auto b = generateMulticolumn(env, boxarr[i][j], Hsep, colWidth, i, j);
+            auto b = generateMulticolumn(env, boxarr[i][j], Hsep.data(), colWidth.data(), i, j);
             auto* matom = (MulticolumnAtom*) _matrix->_array[i][j].get();
             j += matom->skipped() - 1;
             wb = new WrapperBox(b, b->_width, lineHeight[i], lineDepth[i], Alignment::left);
@@ -583,14 +558,7 @@ sptr<Box> MatrixAtom::createBox(Environment& e) {
   vb->_height = totalHeight / 2 + axis;
   vb->_depth = totalHeight / 2 - axis;
 
-  delete[] Hsep;
-  delete[] lineDepth;
-  delete[] lineHeight;
-  delete[] colWidth;
-  for (int i = 0; i < rows; i++) delete[] boxarr[i];
-  delete[] boxarr;
-
-  return sptr<Box>(vb);
+  return vb;
 }
 
 /*************************************** multicolumn atoms ****************************************/

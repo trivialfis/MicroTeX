@@ -8,8 +8,6 @@ using namespace tex;
 /**************************************** small atoms *********************************************/
 
 const float FBoxAtom::INTERSPACE = 0.65f;
-float OvalAtom::_multiplier = 0.5f;
-float OvalAtom::_diameter = 0.f;
 
 const int FencedAtom::DELIMITER_FACTOR = 901;
 const float FencedAtom::DELIMITER_SHORTFALL = 5.f;
@@ -398,7 +396,7 @@ LongDivAtom::LongDivAtom(long divisor, long dividend)
     auto num = Formula(results[i])._root;
     if (i == 1) {
       wstring divisor = towstring(_divisor);
-      auto rparen = SymbolAtom::get(Formula::_symbolMappings[')']);
+      auto rparen = SymbolAtom::get(Formula::_symbolMappings.at(')'));
       auto big = sptrOf<BigDelimiterAtom>(rparen, 1);
       auto ph = sptrOf<PhantomAtom>(big, false, true, true);
       auto ra = sptrOf<RowAtom>(ph);

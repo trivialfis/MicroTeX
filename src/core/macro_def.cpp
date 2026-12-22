@@ -21,10 +21,7 @@ inline static PreDefMacro* m(int argc, MacroDelegate del) {
 
 map<wstring, MacroInfo*> MacroInfo::_commands{
 #define mac mac4
-    mac(2, 2, macro_newcommand, "newcommand"),
-    mac(2, 2, macro_renewcommand, "renewcommand"),
     mac(2, 1, macro_rule, "rule"),
-    mac(1, 1, macro_includegraphics, "includegraphics"),
     mac(2, 1, macro_cfrac, "cfrac"),
     mac(1, 1, macro_xleftarrow, "xleftarrow"),
     mac(1, 1, macro_xrightarrow, "xrightarrow"),
@@ -36,13 +33,8 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(2, 1, macro_rotatebox, "rotatebox"),
     mac(2, 2, macro_scalebox, "scalebox"),
     mac(2, 2, macro_raisebox, "raisebox"),
-    mac(1, 1, macro_dynamic, "dynamic"),
 #undef mac
 #define mac mac3
-    mac(1, macro_fatalIfCmdConflict, "fatalIfCmdConflict"),
-    mac(1, macro_breakEverywhere, "breakEverywhere"),
-    mac(3, macro_newenvironment, "newenvironment"),
-    mac(3, macro_renewenvironment, "renewenvironment"),
     mac(0, macro_makeatletter, "makeatletter"),
     mac(0, macro_makeatother, "makeatother"),
     mac(1, macro_smallmatrixATATenv, "smallmatrix@@env"),
@@ -185,7 +177,6 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(1, macro_Set, "Set"),
     mac(2, macro_underset, "underset"),
     mac(1, macro_boldsymbol, "boldsymbol"),
-    mac(0, macro_GeoGebra, "GeoGebra"),
     mac(1, macro_big, "big"),
     mac(1, macro_Big, "Big"),
     mac(1, macro_bigg, "bigg"),
@@ -208,14 +199,12 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(3, macro_resizebox, "resizebox"),
     mac(1, macro_shadowbox, "shadowbox"),
     mac(1, macro_ovalbox, "ovalbox"),
-    mac(1, macro_cornersize, "cornersize"),
     mac(1, macro_doublebox, "doublebox"),
     mac(1, macro_phantom, "phantom"),
     mac(1, macro_hphantom, "hphantom"),
     mac(1, macro_vphantom, "vphantom"),
     mac(0, macro_spATbreve, "sp@breve"),
     mac(0, macro_spAThat, "sp@hat"),
-    mac(3, macro_definecolor, "definecolor"),
     mac(2, macro_textcolor, "textcolor"),
     mac(2, macro_fgcolor, "fgcolor"),
     mac(2, macro_bgcolor, "bgcolor"),
@@ -232,13 +221,10 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(1, macro_ogonek, "k"),
     mac(0, macro_cong, "cong"),
     mac(0, macro_doteq, "doteq"),
-    mac(1, macro_externalfont, "externalFont"),
     mac(1, macro_text, "Text"),
     mac(1, macro_textit, "Textit"),
     mac(1, macro_textbf, "Textbf"),
     mac(1, macro_textitbf, "Textitbf"),
-    mac(4, macro_declaremathsizes, "DeclareMathSizes"),
-    mac(1, macro_magnification, "magnification"),
     mac(0, macro_hline, "hline"),
     mac(0, macro_sizes, "tiny"),
     mac(0, macro_sizes, "scriptsize"),
@@ -308,11 +294,8 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(1, macro_xml, "XML"),
     mac(0, macro_above, "above"),
     mac(1, macro_st, "st"),
-    mac(1, macro_fcscore, "fcscore"),
     mac(1, macro_rowcolor, "rowcolor"),
     mac(1, macro_columnbg, "columncolor"),
-    mac(1, macro_arrayrulecolor, "arrayrulecolor"),
-    mac(2, macro_newcolumntype, "newcolumntype"),
     mac(1, macro_color, "color"),
     mac(1, macro_cellcolor, "cellcolor"),
     mac(3, macro_multirow, "multirow"),
@@ -320,14 +303,9 @@ map<wstring, MacroInfo*> MacroInfo::_commands{
     mac(1, macro_cancel, "cancel"),
     mac(1, macro_bcancel, "bcancel"),
     mac(1, macro_xcancel, "xcancel"),
-#ifdef GRAPHICS_DEBUG
-    mac(0, macro_debug, "debug"),
-    mac(0, macro_undebug, "undebug"),
-#endif  // GRAPHICS_DEBUG
 };
 
 map<wstring, wstring> NewCommandMacro::_codes;
-map<wstring, wstring> NewCommandMacro::_replacements;
 Macro* NewCommandMacro::_instance = new NewCommandMacro();
 
 inline static void env(
@@ -375,7 +353,6 @@ void NewCommandMacro::_init_() {
   // endregion
   // region Predefined commands
   cmd(1, L"operatorname", L"\\mathop{\\mathrm{#1}}\\nolimits ");
-  cmd(2, L"DeclareMathOperator", L"\\newcommand{#1}{\\mathop{\\mathrm{#2}}\\nolimits}");
   cmd(1, L"substack", L"{\\scriptstyle\\begin{array}{c}#1\\end{array}}");
   cmd(2, L"dfrac", L"\\genfrac{}{}{}{}{#1}{#2}");
   cmd(2, L"tfrac", L"\\genfrac{}{}{}{1}{#1}{#2}");

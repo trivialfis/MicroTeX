@@ -95,8 +95,7 @@ public:
   SymbolAtom() = delete;
 
   /**
-   * Constructs a new symbol. This used by "TeXSymbolParser" and the symbol
-   * types are guaranteed to be valid.
+   * Constructs a new symbol from the builtin tables.
    *
    * @param name symbol name
    * @param type symbol type constant
@@ -125,8 +124,6 @@ public:
   sptr<CharFont> getCharFont(TeXFont& tf) override {
     return tf.getChar(_name, TexStyle::display).getCharFont();
   }
-
-  static void addSymbolAtom(const std::string& file);
 
   static void addSymbolAtom(const sptr<SymbolAtom>& sym);
 

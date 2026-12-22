@@ -4,7 +4,7 @@
 #include "atom/atom.h"
 #include "box/box_group.h"
 #include "core/core.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -68,8 +68,6 @@ enum class MatrixType : i8 {
 /** Atom represents matrix */
 class MatrixAtom : public Atom {
 private:
-  static std::map<std::wstring, std::wstring> _colspeReplacement;
-
   static SpaceAtom _align;
 
   sptr<ArrayFormula> _matrix;
@@ -94,7 +92,7 @@ private:
 
   static void recalculateLine(
     int rows,
-    sptr<Box>** boxarr,
+    std::vector<std::vector<sptr<Box>>>& boxarr,
     std::vector<sptr<Atom>>& multiRows,
     float* height,
     float* depth,
@@ -102,17 +100,16 @@ private:
     float vspace
   );
 
-  float* getColumnSep(Environment& env, float width);
+  std::vector<float> getColumnSep(Environment& env, float width);
 
   void applyCell(WrapperBox& box, int i, int j);
 
 public:
   // The color to draw the rule of the matrix
-  static color LINE_COLOR;
+  static constexpr color LINE_COLOR = transparent;
 
   static SpaceAtom _hsep, _semihsep, _vsep_in, _vsep_ext_top, _vsep_ext_bot;
 
-  static sptr<Box> _nullbox;
 
   MatrixAtom() = delete;
 
@@ -136,8 +133,6 @@ public:
   );
 
   sptr<Box> createBox(Environment& env) override;
-
-  static void defineColumnSpecifier(const std::wstring& rep, const std::wstring& spe);
 
   __decl_clone(MatrixAtom)
 };

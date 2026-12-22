@@ -13,7 +13,7 @@
 #include "atom/atom.h"
 #include "box/box_single.h"
 #include "box/box_group.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -21,7 +21,6 @@ struct CharFont;
 
 class TeXFont;
 
-struct FontInfos;
 
 class Formula;
 
@@ -51,21 +50,16 @@ public:
   __decl_clone(PlaceholderAtom)
 };
 
-/** The string rendering is made in using Graphics2D */
 class TextRenderingAtom : public Atom {
 private:
   std::wstring _str;
   int _type;
-  const FontInfos* _infos;
 
 public:
   TextRenderingAtom() = delete;
 
-  TextRenderingAtom(std::wstring str, int type)
-    : _str(std::move(str)), _type(type), _infos(nullptr) {}
-
-  TextRenderingAtom(std::wstring str, const FontInfos* info)
-    : _str(std::move(str)), _type(0), _infos(info) {}
+  explicit TextRenderingAtom(std::wstring str, int type = -1)
+    : _str(std::move(str)), _type(type) {}
 
   sptr<Box> createBox(Environment& env) override;
 
@@ -304,9 +298,6 @@ public:
    * or a predefined color name. Return black if not found.
    */
   static color getColor(std::string name);
-
-  /** Define a color with given name */
-  static void defineColor(const std::string& name, color c);
 
   __decl_clone(ColorAtom)
 };

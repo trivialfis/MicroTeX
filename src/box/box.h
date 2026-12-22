@@ -2,7 +2,7 @@
 #define LATEX_BOX_H
 
 #include "common.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 #include "utils/enums.h"
 
 namespace tex {
@@ -15,7 +15,7 @@ class Environment;
  * will be used for further layout calculations.
  * <p>
  * Subclasses must implement the abstract
- * Box#draw(Graphics2D, float, float) method (that paints the box).
+ * Box#draw(Recorder, float, float) method (that paints the box).
  * <p>
  * They must also implement the abstract Box#lastFontId() method (the last font
  * that will be used later when this box will be painted).
@@ -29,8 +29,6 @@ protected:
   }
 
 public:
-  static bool DEBUG;
-
   /**
    * The width of this box, i.e. the value that will be used for further
    * calculations.
@@ -75,7 +73,7 @@ public:
    * @param x the x-coordinate
    * @param y the y-coordinate
    */
-  virtual void draw(Graphics2D& g2, float x, float y) = 0;
+  virtual void draw(Recorder& g2, float x, float y) = 0;
 
   /**
    * Get the id of the last font that will be used later when this box is to be

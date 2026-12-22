@@ -7,8 +7,7 @@
 #include "core/core.h"
 #include "core/formula.h"
 #include "fonts/fonts.h"
-#include "graphic/graphic.h"
-#include "res/parser/formula_parser.h"
+#include "box/recorder.h"
 
 using namespace std;
 using namespace tex;
@@ -86,30 +85,12 @@ sptr<Box> CumulativeScriptsAtom::createBox(Environment& env) {
 }
 
 sptr<Box> TextRenderingAtom::createBox(Environment& env) {
-  if (_infos == nullptr) {
-    return sptrOf<TextRenderingBox>(
-      _str, _type, DefaultTeXFont::getSizeFactor(env.getStyle()));
-  }
-  auto* tf = (DefaultTeXFont*) (env.getTeXFont().get());
-  int type = tf->_isIt ? ITALIC : PLAIN;
-  type = type | (tf->_isBold ? BOLD : 0);
-  bool kerning = tf->_isRoman;
-  sptr<Font> font;
-  const FontInfos& infos = *_infos;
-  if (tf->_isSs) {
-    if (infos._sansserif.empty()) {
-      font = Font::_create(infos._serif, PLAIN, 10);
-    } else {
-      font = Font::_create(infos._sansserif, PLAIN, 10);
-    }
-  } else {
-    if (infos._serif.empty()) {
-      font = Font::_create(infos._sansserif, PLAIN, 10);
-    } else {
-      font = Font::_create(infos._serif, PLAIN, 10);
-    }
-  }
-  return sptrOf<TextRenderingBox>(_str, type, DefaultTeXFont::getSizeFactor(env.getStyle()), font, kerning);
+  const auto& tf = static_cast<const DefaultTeXFont&>(*env.getTeXFont());
+  microtex::TextStyle font{_type < 0 && tf._isSs ? "sans-serif" : "serif",
+                           _type < 0 ? tf._isBold : bool(_type & BOLD),
+                           _type < 0 ? tf._isIt : bool(_type & ITALIC), 10.f};
+  auto measured = env.provider().text(font, wide2utf8(_str));
+  return sptrOf<TextRenderingBox>(measured, DefaultTeXFont::getSizeFactor(env.getStyle()) / font.size);
 }
 
 SpaceAtom UnderScoreAtom::_w(UnitType::em, 0.7f, 0.f, 0.f);
@@ -221,10 +202,6 @@ ColorAtom::ColorAtom(const sptr<Atom>& atom, color bg, color c)
   _elements = sptrOf<RowAtom>(atom);
 }
 
-void ColorAtom::defineColor(const string& name, color c) {
-  _colors[name] = c;
-}
-
 sptr<Box> ColorAtom::createBox(Environment& env) {
   const auto box = _elements->createBox(env);
   return sptrOf<ColorBox>(box, _color, _background);
@@ -281,12 +258,7 @@ AccentedAtom::AccentedAtom(const sptr<Atom>& base, const string& name) {
     if (a != nullptr) _underbase = a->_underbase;
     else _underbase = base;
   } else {
-    throw ex_invalid_symbol_type(
-      "The symbol with the name '"
-      + name + "' is not defined as an accent ("
-      + TeXSymbolParser::TYPE_ATTR + "='acc') in '"
-      + TeXSymbolParser::RESOURCE_NAME + "'!"
-    );
+    throw ex_invalid_symbol_type("Not an accent: " + name);
   }
   _changeSize = true;
   _acc = false;
@@ -303,12 +275,7 @@ AccentedAtom::AccentedAtom(const sptr<Atom>& base, const sptr<Formula>& acc) {
   if (_accent->_type == AtomType::accent) {
     _base = base;
   } else {
-    throw ex_invalid_symbol_type(
-      "The accent Formula represents a single symbol with the name '"
-      + _accent->getName() + "', but this symbol is not defined as accent ("
-      + TeXSymbolParser::TYPE_ATTR + "='acc') in '"
-      + TeXSymbolParser::RESOURCE_NAME + "'!"
-    );
+    throw ex_invalid_symbol_type("Not an accent: " + _accent->getName());
   }
 }
 

@@ -21,47 +21,17 @@ public:
 class NewCommandMacro : public Macro {
 protected:
   static std::map<std::wstring, std::wstring> _codes;
-  static std::map<std::wstring, std::wstring> _replacements;
   static Macro* _instance;
 
   static void checkNew(const std::wstring& name);
 
-  static void checkRenew(const std::wstring& name);
-
 public:
-  /**
-   * If notify a fatal error when defining a new command but it has been
-   * defined already or redefine a command but it has not been defined,
-   * default is true.
-   */
-  static bool _errIfConflict;
-
   void execute(TeXParser& tp, std::vector<std::wstring>& args) override;
 
   static void addNewCommand(
     const std::wstring& name,
     const std::wstring& code,
     int argc
-  );
-
-  static void addNewCommand(
-    const std::wstring& name,
-    const std::wstring& code,
-    int argc,
-    const std::wstring& def
-  );
-
-  static void addRenewCommand(
-    const std::wstring& name,
-    const std::wstring& code,
-    int argc
-  );
-
-  static void addRenewCommand(
-    const std::wstring& name,
-    const std::wstring& code,
-    int argc,
-    const std::wstring& def
   );
 
   static bool isMacro(const std::wstring& name);
@@ -76,13 +46,6 @@ public:
 class NewEnvironmentMacro : public NewCommandMacro {
 public:
   static void addNewEnvironment(
-    const std::wstring& name,
-    const std::wstring& begDef,
-    const std::wstring& endDef,
-    int argc
-  );
-
-  static void addRenewEnvironment(
     const std::wstring& name,
     const std::wstring& begDef,
     const std::wstring& endDef,

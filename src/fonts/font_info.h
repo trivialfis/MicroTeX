@@ -3,7 +3,7 @@
 
 #include "common.h"
 #include "fonts/font_basic.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 #include "utils/indexed_arr.h"
 
 namespace tex {
@@ -16,8 +16,8 @@ private:
   static std::vector<std::string> _names;
 
   const int _id;    // id of this font info
-  const Font* _font;  // font of this info
-  const std::string _path;  // font file path
+  const microtex::Font& _font;
+  static const microtex::Font& embeddedFont(std::string_view resource);
 
   IndexedArray<int, 5, 1> _extensions;   // extensions for big delimiter
   IndexedArray<int, 3, 1> _nextLargers;  // largers, e.g. sigma
@@ -36,13 +36,12 @@ private:
 
   FontInfo(const FontInfo&);
 
-  FontInfo(int id, const std::string& path, float xHeight, float space, float quad)
-    : _id(id), _path(path), _xHeight(xHeight), _space(space), _quad(quad) {
+  FontInfo(int id, std::string_view resource, float xHeight, float space, float quad)
+    : _id(id), _font(embeddedFont(resource)), _xHeight(xHeight), _space(space), _quad(quad) {
     // default various ids
     _boldId = _romanId = _ssId = _ttId = _itId = _id;
     // the skew char
     _skewChar = (wchar_t) -1;
-    _font = nullptr;
   }
 
   static void __add(FontInfo* info) {
@@ -58,9 +57,9 @@ private:
 public:
   /************************************** INTERNAL USE ******************************************/
   static FontInfo* __create(
-    int id, const std::string& path,
+    int id, std::string_view resource,
     float xHeight = 0, float space = 0, float quad = 0) {
-    auto i = new FontInfo(id, path, xHeight, space, quad);
+    auto i = new FontInfo(id, resource, xHeight, space, quad);
     __add(i);
     return i;
   }
@@ -148,8 +147,6 @@ public:
     const std::string& tt,
     const std::string& it);
 
-  const Font* getFont();
-
   inline float getQuad(float factor) const { return _quad * factor; }
 
   inline float getSpace(float factor) const { return _space * factor; }
@@ -172,13 +169,7 @@ public:
 
   inline int getSsId() const { return _ssId; }
 
-  inline const std::string& getPath() const { return _path; }
-
-  ~FontInfo();
-
-  inline static const Font* getFont(int id) {
-    return _infos[id]->getFont();
-  }
+  const microtex::Font& font() const { return _font; }
 
 #ifdef HAVE_LOG
 

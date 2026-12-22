@@ -26,7 +26,7 @@ public:
     _shift = shift;
   }
 
-  void draw(Graphics2D& g2, float x, float y) override {
+  void draw(Recorder& g2, float x, float y) override {
     // no visual effect
   }
 
@@ -46,7 +46,7 @@ public:
     _shrink = shrink;
   }
 
-  void draw(Graphics2D& g2, float x, float y) override {
+  void draw(Recorder& g2, float x, float y) override {
     // no visual effect
   }
 
@@ -73,7 +73,7 @@ public:
 
   void addItalicCorrectionToWidth();
 
-  void draw(Graphics2D& g2, float x, float y) override;
+  void draw(Recorder& g2, float x, float y) override;
 
   int lastFontId() override;
 };
@@ -81,33 +81,13 @@ public:
 /** A box representing a text rendering box */
 class TextRenderingBox : public Box {
 private:
-  static sptr<Font> _font;
-  sptr<TextLayout> _layout;
-  float _size{};
-
-  void init(const std::wstring& str, int type, float size, const sptr<Font>& font, bool kerning);
+  microtex::TextId _id;
+  float _scale;
 
 public:
-  TextRenderingBox() = delete;
+  TextRenderingBox(microtex::TextProvider::Measured measured, float scale);
 
-  TextRenderingBox(
-    const std::wstring& str, int type, float size,
-    const sptr<Font>& font, bool kerning
-  ) {
-    init(str, type, size, font, kerning);
-  }
-
-  TextRenderingBox(const std::wstring& str, int type, float size) {
-    init(str, type, size, sptr<Font>(_font), true);
-  }
-
-  void draw(Graphics2D& g2, float x, float y) override;
-
-  static void setFont(const std::string& name);
-
-  static void _init_();
-
-  static void _free_();
+  void draw(Recorder& g2, float x, float y) override;
 };
 
 /** Class represents several lines */
@@ -122,7 +102,7 @@ public:
 
   LineBox(const std::vector<float>& lines, float thickness);
 
-  void draw(Graphics2D& g2, float x, float y) override;
+  void draw(Recorder& g2, float x, float y) override;
 };
 
 /** A box representing a line. */
@@ -139,14 +119,7 @@ public:
     color c = transparent, bool trueshift = true
   );
 
-  void draw(Graphics2D& g2, float x, float y) override;
-};
-
-class DebugBox : public Box {
-public:
-  explicit DebugBox(const sptr<Box>& base);
-
-  void draw(Graphics2D& g2, float x, float y) override;
+  void draw(Recorder& g2, float x, float y) override;
 };
 
 }

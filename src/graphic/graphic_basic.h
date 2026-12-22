@@ -98,37 +98,6 @@ struct Point {
   Point(float x1, float y1) : x(x1), y(y1) {}
 };
 
-struct Rect {
-  float x, y, w, h;
-
-  Rect() : x(0), y(0), w(0), h(0) {}
-
-  Rect(float x1, float y1, float w1, float h1) : x(x1), y(y1), w(w1), h(h1) {}
-};
-
-struct Insets {
-  int left, top, right, bottom;
-
-  Insets() : left(0), top(0), right(0), bottom(0) {}
-
-  Insets(int t, int l, int b, int r) : left(t), top(t), right(r), bottom(b) {}
-
-  void set(int t, int l, int b, int r) {
-    left = l;
-    top = t;
-    right = r;
-    bottom = b;
-  }
-
-  Insets& operator+=(const int offset) {
-    left += offset;
-    top += offset;
-    right += offset;
-    bottom += offset;
-    return *this;
-  }
-};
-
 enum Cap {
   CAP_BUTT,
   CAP_ROUND,

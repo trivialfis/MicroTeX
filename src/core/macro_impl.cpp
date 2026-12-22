@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 using namespace tex;
 using namespace std;
@@ -174,17 +174,7 @@ macro(textstyles) {
   else if (style == L"bold") return sptrOf<BoldAtom>(Formula(tp, args[1], false)._root);
   else if (style == L"cal") style = L"mathcal";
 
-  FontInfos* info = nullptr;
-  auto it = Formula::_externalFontMap.find(UnicodeBlock::BASIC_LATIN);
-  if (it != Formula::_externalFontMap.end()) {
-    info = it->second;
-    Formula::_externalFontMap[UnicodeBlock::BASIC_LATIN] = nullptr;
-  }
   auto atom = Formula(tp, args[1], false)._root;
-  if (info != nullptr) {
-    Formula::_externalFontMap[UnicodeBlock::BASIC_LATIN] = info;
-  }
-
   string s = wide2utf8(style);
   return sptrOf<TextStyleAtom>(atom, s);
 }
@@ -278,81 +268,11 @@ macro(intertext) {
   return nullptr;
 }
 
-macro(newcommand) {
-  wstring newcmd(args[1]);
-  int nbArgs = 0;
-  if (!tp.isValidName(newcmd))
-    throw ex_parse("Invalid name for the command '" + wide2utf8(newcmd));
-
-  if (!args[3].empty()) valueof(args[3], nbArgs);
-
-  if (args[4].empty()) {
-    NewCommandMacro::addNewCommand(newcmd.substr(1), args[2], nbArgs);
-  } else {
-    NewCommandMacro::addNewCommand(newcmd.substr(1), args[2], nbArgs, args[4]);
-  }
-
-  return nullptr;
-}
-
-macro(renewcommand) {
-  wstring newcmd(args[1]);
-  int nbArgs = 0;
-  if (!tp.isValidName(newcmd))
-    throw ex_parse("Invalid name for the command: " + wide2utf8(newcmd));
-
-  if (!args[3].empty()) valueof(args[3], nbArgs);
-
-  if (args[4].empty()) {
-    NewCommandMacro::addRenewCommand(newcmd.substr(1), args[2], nbArgs);
-  } else {
-    NewCommandMacro::addRenewCommand(newcmd.substr(1), args[2], nbArgs, args[4]);
-  }
-
-  return nullptr;
-}
-
 macro(raisebox) {
   auto[ru, r] = SpaceAtom::getLength(args[1]);
   auto[hu, h] = SpaceAtom::getLength(args[3]);
   auto[du, d] = SpaceAtom::getLength(args[4]);
   return sptrOf<RaiseAtom>(Formula(tp, args[2])._root, ru, r, hu, h, du, d);
-}
-
-macro(definecolor) {
-  color c = TRANSPARENT;
-  string cs = wide2utf8(args[3]);
-  if (args[2] == L"gray") {
-    float f = 0;
-    valueof(args[3], f);
-    c = rgb(f, f, f);
-  } else if (args[2] == L"rgb") {
-    StrTokenizer stok(cs, ":,");
-    if (stok.count() != 3)
-      throw ex_parse("The color definition must have three components!");
-    float r, g, b;
-    string R = stok.next(), G = stok.next(), B = stok.next();
-    valueof(trim(R), r);
-    valueof(trim(G), g);
-    valueof(trim(B), b);
-    c = rgb(r, g, b);
-  } else if (args[2] == L"cmyk") {
-    StrTokenizer stok(cs, ":,");
-    if (stok.count() != 4)
-      throw ex_parse("The color definition must have four components!");
-    float cmyk[4];
-    for (float& i : cmyk) {
-      string X = stok.next();
-      valueof(trim(X), i);
-    }
-    float k = 1 - cmyk[3];
-    c = rgb(k * (1 - cmyk[0]), k * (1 - cmyk[1]), k * (1 - cmyk[2]));
-  } else {
-    throw ex_parse("Color model is incorrect!");
-  }
-
-  ColorAtom::defineColor(wide2utf8(args[1]), c);
-  return nullptr;
 }
 
 macro(sizes) {

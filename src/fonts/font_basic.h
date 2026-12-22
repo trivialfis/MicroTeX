@@ -2,7 +2,7 @@
 #define FONT_BASIC_H_INCLUDED
 
 #include "common.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -41,20 +41,17 @@ class Char {
 private:
   wchar_t _c;
   int _fontCode;
-  const Font* _font;
   sptr<CharFont> _cf;
   sptr<Metrics> _m;
 
 public:
   Char() = delete;
 
-  Char(wchar_t c, const Font* f, int fc, const sptr<Metrics>& m);
+  Char(wchar_t c, int fc, const sptr<Metrics>& m);
 
   sptr<CharFont> getCharFont() const { return _cf; }
 
   inline wchar_t getChar() const { return _c; }
-
-  inline const Font* getFont() const { return _font; }
 
   inline int getFontCode() const { return _fontCode; }
 

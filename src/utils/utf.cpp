@@ -1,4 +1,5 @@
 #include "utf.h"
+#include <stdexcept>
 
 using namespace std;
 using namespace tex;
@@ -38,32 +39,30 @@ string tex::wide2utf8(const std::wstring& src) {
   return out;
 }
 
-wstring tex::utf82wide(const std::string& src) {
-  const char* in = src.c_str();
+wstring tex::utf82wide(std::string_view src) {
   wstring out;
-  if (in == nullptr) return out;
-  unsigned int codepoint;
-  while (*in != 0) {
-    auto ch = static_cast<unsigned char>(*in);
-    if (ch <= 0x7f) {
-      codepoint = ch;
-    } else if (ch <= 0xbf) {
-      codepoint = (codepoint << 6) | (ch & 0x3f);
-    } else if (ch <= 0xdf) {
-      codepoint = ch & 0x1f;
-    } else if (ch <= 0xef) {
-      codepoint = ch & 0x0f;
-    } else {
-      codepoint = ch & 0x07;
+  for (size_t i = 0; i < src.size();) {
+    const unsigned char first = src[i++];
+    if (first < 0x80) {
+      out.push_back(first);
+      continue;
     }
-    ++in;
-    if (((*in & 0xc0) != 0x80) && (codepoint <= 0x10ffff)) {
-      if (codepoint > 0xffff) {
-        out.append(1, static_cast<wchar_t>(0xd800 + (codepoint >> 10)));
-        out.append(1, static_cast<wchar_t>(0xdc00 + (codepoint & 0x03ff)));
-      } else if (codepoint < 0xd800 || codepoint >= 0xe000)
-        out.append(1, static_cast<wchar_t>(codepoint));
+    if (first < 0xc2 || first > 0xf4) throw invalid_argument("Invalid UTF-8");
+    const int count = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3;
+    char32_t cp = first & (0x3f >> count);
+    for (int j = 0; j < count; ++j) {
+      if (i == src.size() || (src[i] & 0xc0) != 0x80) throw invalid_argument("Invalid UTF-8");
+      cp = (cp << 6) | (src[i++] & 0x3f);
     }
+    if ((count == 2 && cp < 0x800) || (count == 3 && cp < 0x10000) ||
+        (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff)
+      throw invalid_argument("Invalid UTF-8");
+    if (sizeof(wchar_t) == 2 && cp > 0xffff) {
+      cp -= 0x10000;
+      out.push_back(static_cast<wchar_t>(0xd800 + (cp >> 10)));
+      cp = 0xdc00 + (cp & 0x3ff);
+    }
+    out.push_back(static_cast<wchar_t>(cp));
   }
   return out;
 }

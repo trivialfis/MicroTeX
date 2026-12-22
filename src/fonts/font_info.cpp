@@ -9,6 +9,10 @@ using namespace tex;
 vector<FontInfo*> FontInfo::_infos;
 vector<string>    FontInfo::_names;
 
+void FontInfo::__free() {
+  for (auto* info : _infos) delete info;
+}
+
 void FontInfo::__register(const FontSet& set) {
   const vector<FontReg>& regs = set.regs();
   for (auto r : regs) __predefine_name(r.name);
@@ -16,7 +20,9 @@ void FontInfo::__register(const FontSet& set) {
 }
 
 const float* const FontInfo::getMetrics(wchar_t ch) const {
-  return _metrics.isEmpty() ? nullptr : _metrics((float)ch) + 1;
+  const auto* row = _metrics(float(ch));
+  if (!row) throw ex_invalid_param("Missing math character metrics");
+  return row + 1;
 }
 
 const int* const FontInfo::getExtension(wchar_t ch) const {
@@ -54,21 +60,6 @@ void FontInfo::setVariousId(
   _itId    = __idOf(it);
 }
 
-const Font* FontInfo::getFont() {
-  if (_font == nullptr) _font = Font::create(_path, Formula::PIXELS_PER_POINT);
-  return _font;
-}
-
-FontInfo::~FontInfo() {
-  if (_font != nullptr) delete _font;
-}
-
-void FontInfo::__free() {
-  for (auto f : _infos) {
-    delete f;
-  }
-}
-
 #ifdef HAVE_LOG
 #include <iomanip>
 #include <codecvt>
@@ -76,7 +67,7 @@ namespace tex {
     ostream& operator<<(ostream& os, const FontInfo& info) {
         // base information
         os << "\nID: " << info._id;
-        os << " path: " << info._path << endl;
+        os << " face: " << info._font.id << endl;
         // font information
         os << "---------------------------------------------------" << endl;
         os << "x height    space     quad  bold  roman  ss  tt  it" << endl;

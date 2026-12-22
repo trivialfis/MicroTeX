@@ -7,7 +7,7 @@
 #include "core/macro.h"
 #include "fonts/alphabet.h"
 #include "fonts/fonts.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 using namespace std;
 using namespace tex;
@@ -64,15 +64,15 @@ const map<wchar_t, char> TeXParser::SUB_SCRIPT_MAP = {
 };
 
 const set<wstring> TeXParser::_unparsedContents = {
-  L"dynamic",
   L"Text",
   L"Textit",
   L"Textbf",
   L"Textitbf",
-  L"externalFont",
 };
 
-bool TeXParser::_isLoading = false;
+bool TeXParser::isArrayMode() const {
+  return _formula->isArrayMode();
+}
 
 void TeXParser::init(
   bool isPartial,
@@ -84,7 +84,7 @@ void TeXParser::init(
   _line = _col = 0;
   _group = 0;
   _atIsLetter = 0;
-  _insertion = _arrayMode = _isMathMode = false;
+  _insertion = _isMathMode = false;
   _isPartial = _hideUnknownChar = true;
 
   _formula = formula;
@@ -100,7 +100,6 @@ void TeXParser::init(
     _pos = 0;
     _len = 0;
   }
-  _arrayMode = formula->isArrayMode();
 }
 
 void TeXParser::reset(const wstring& latex) {
@@ -114,7 +113,6 @@ void TeXParser::reset(const wstring& latex) {
   _group = 0;
   _insertion = false;
   _atIsLetter = 0;
-  _arrayMode = false;
   _isMathMode = true;
   preprocess();
 }
@@ -138,8 +136,8 @@ void TeXParser::addAtom(const sptr<Atom>& atom) const {
 }
 
 void TeXParser::addRow() const {
-  if (!_arrayMode) throw ex_parse("Can not add row in none-array mode!");
-  ((ArrayFormula*) _formula)->addRow();
+  if (!isArrayMode()) throw ex_parse("Can not add row in none-array mode!");
+  static_cast<ArrayFormula*>(_formula)->addRow();
 }
 
 wstring TeXParser::getDollarGroup(wchar_t openclose) {
@@ -392,21 +390,16 @@ wstring TeXParser::forwardBalancedGroup() {
     finish();
     return sub;
   }
-  int closing = _group;
-  auto i = _latex.length() - 1;
-  for (; i >= _pos; i--) {
-    auto ch = _latex[i];
-    if (ch == R_GROUP) {
-      closing--;
-      if (closing == 0) break;
-    }
+  const int start = _pos;
+  int depth = 1;
+  for (; _pos < _len; ++_pos) {
+    const auto ch = _latex[_pos];
+    if (ch == ESCAPE) ++_pos;
+    else if (ch == L_GROUP) ++depth;
+    else if (ch == R_GROUP && --depth == 0)
+      return _latex.substr(start, _pos - start);
   }
-  if (closing != 0) {
-    throw ex_parse("Found a closing '}' without an opening '{'!");
-  }
-  const wstring& sub = _latex.substr(_pos, i - _pos);
-  _pos = i;
-  return sub;
+  throw ex_parse("Missing closing '}' after row break");
 }
 
 void TeXParser::getOptsArgs(int argc, int opts, Args& args) {
@@ -665,11 +658,7 @@ bool TeXParser::replaceScript() {
 }
 
 void TeXParser::preprocess(wstring& cmd, Args& args, int& pos) {
-  if (cmd == L"newcommand" || cmd == L"renewcommand") {
-    preprocessNewCmd(cmd, args, pos);
-  } else if (cmd == L"newenvironment" || cmd == L"renewenvironment") {
-    preprocessNewCmd(cmd, args, pos);
-  } else if (NewCommandMacro::isMacro(cmd)) {
+  if (NewCommandMacro::isMacro(cmd)) {
     inflateNewCmd(cmd, args, pos);
   } else if (cmd == L"begin") {
     inflateEnv(cmd, args, pos);
@@ -680,16 +669,6 @@ void TeXParser::preprocess(wstring& cmd, Args& args, int& pos) {
   } else if (_unparsedContents.find(cmd) != _unparsedContents.end()) {
     getOptsArgs(1, 0, args);
   }
-}
-
-void TeXParser::preprocessNewCmd(wstring& cmd, Args& args, int& pos) {
-  // The macro must exists
-  auto mac = MacroInfo::get(cmd);
-  getOptsArgs(mac->_argc, mac->_posOpts, args);
-  mac->invoke(*this, args);
-  _latex.erase(pos, _pos - pos);
-  _len = _latex.length();
-  _pos = pos;
 }
 
 void TeXParser::inflateNewCmd(wstring& cmd, Args& args, int& pos) {
@@ -784,7 +763,7 @@ void TeXParser::preprocess() {
 
 void TeXParser::parse() {
   if (_len == 0) {
-    if (_formula->_root == nullptr && !_arrayMode)
+    if (_formula->_root == nullptr && !isArrayMode())
       _formula->add(sptrOf<EmptyAtom>());
     return;
   }
@@ -840,7 +819,7 @@ void TeXParser::parse() {
         sptr<Atom> atom = processEscape();
         _formula->add(atom);
         auto* h = dynamic_cast<HlineAtom*>(atom.get());
-        if (_arrayMode && h != nullptr) ((ArrayFormula*) _formula)->addRow();
+        if (isArrayMode() && h != nullptr) static_cast<ArrayFormula*>(_formula)->addRow();
         if (_insertion) _insertion = false;
       }
         break;
@@ -873,10 +852,10 @@ void TeXParser::parse() {
       }
         break;
       case '&': {
-        if (!_arrayMode) {
+        if (!isArrayMode()) {
           throw ex_parse("Character '&' is only available in array mode!");
         }
-        ((ArrayFormula*) _formula)->addCol();
+        static_cast<ArrayFormula*>(_formula)->addCol();
         _pos++;
       }
         break;
@@ -932,10 +911,10 @@ sptr<Atom> TeXParser::convertCharacter(wchar_t c, bool oneChar) {
     // the unicode Greek Letters in math mode are not drawn with the Greek font
     if (c >= 945 && c <= 969) {
       // Greek small letter
-      return SymbolAtom::get(Formula::_symbolMappings[c]);
+      return SymbolAtom::get(Formula::_symbolMappings.at(c));
     } else if (c >= 913 && c <= 937) {
       // Greek capital letter
-      wstring ltx = utf82wide(Formula::_symbolFormulaMappings[c]);
+      wstring ltx = utf82wide(Formula::_symbolFormulaMappings.at(c));
       return Formula(ltx)._root;
     }
   }
@@ -950,17 +929,6 @@ sptr<Atom> TeXParser::convertCharacter(wchar_t c, bool oneChar) {
        * Find from registered UNICODE-table
        */
     const UnicodeBlock& block = UnicodeBlock::of(c);
-#ifdef HAVE_LOG
-    int idx = indexOf(DefaultTeXFont::_loadedAlphabets, block);
-    __log << "block of char: " << std::to_string(c) << " is " << idx << endl;
-#endif  // HAVE_LOG
-    bool exist = (indexOf(DefaultTeXFont::_loadedAlphabets, block) != -1);
-    if (!_isLoading && !exist) {
-      auto it = DefaultTeXFont::_registeredAlphabets.find(block);
-      if (it != DefaultTeXFont::_registeredAlphabets.end())
-        DefaultTeXFont::addAlphabet(DefaultTeXFont::_registeredAlphabets[block]);
-    }
-
     auto sit = Formula::_symbolMappings.find(c);
     auto fit = Formula::_symbolFormulaMappings.find(c);
 
@@ -970,13 +938,8 @@ sptr<Atom> TeXParser::convertCharacter(wchar_t c, bool oneChar) {
        */
     if (sit == Formula::_symbolMappings.end() &&
         fit == Formula::_symbolFormulaMappings.end()) {
-      FontInfos* fontInfos = nullptr;
-      bool isLatin = UnicodeBlock::BASIC_LATIN == block;
-      if ((isLatin && Formula::isRegisteredBlock(UnicodeBlock::BASIC_LATIN)) || !isLatin) {
-        fontInfos = Formula::getExternalFont(block);
-      }
-      if (fontInfos != nullptr) {
-        if (oneChar) return sptrOf<TextRenderingAtom>(towstring(c), fontInfos);
+      if (!(block == UnicodeBlock::BASIC_LATIN)) {
+        if (oneChar) return sptrOf<TextRenderingAtom>(towstring(c));
         int start = _pos++;
         int en = _len - 1;
         while (_pos < _len) {
@@ -988,7 +951,7 @@ sptr<Atom> TeXParser::convertCharacter(wchar_t c, bool oneChar) {
           _pos++;
         }
         return sptrOf<TextRenderingAtom>(
-          _latex.substr(start, en - start + 1), fontInfos);
+          _latex.substr(start, en - start + 1));
       }
 
       if (!_isPartial)
@@ -1029,28 +992,6 @@ sptr<Atom> TeXParser::convertCharacter(wchar_t c, bool oneChar) {
           );
         }
       }
-    }
-  } else {
-    /*
-       * Alphanumeric character
-       */
-    FontInfos* infos = nullptr;
-    auto it = Formula::_externalFontMap.find(UnicodeBlock::BASIC_LATIN);
-    if (it != Formula::_externalFontMap.end()) {
-      infos = it->second;
-      if (oneChar) return sptrOf<TextRenderingAtom>(towstring(c), infos);
-
-      int start = _pos++;
-      int en = _len - 1;
-      while (_pos < _len) {
-        c = _latex[_pos];
-        if ((c < '0' || c > '9') && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z')) {
-          en = --_pos;
-          break;
-        }
-        _pos++;
-      }
-      return sptrOf<TextRenderingAtom>(_latex.substr(start, en - start + 1), infos);
     }
   }
   return sptrOf<CharAtom>(c, _formula->_textStyle, _isMathMode);

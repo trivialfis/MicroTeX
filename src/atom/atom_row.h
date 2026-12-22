@@ -7,7 +7,7 @@
 #include "utils/utils.h"
 #include "atom/atom.h"
 #include "box/box_group.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 

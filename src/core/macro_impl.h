@@ -11,37 +11,13 @@
 #include "core/macro.h"
 #include "core/parser.h"
 #include "fonts/alphabet.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
 #ifndef macro
 #define macro(name) sptr<Atom> macro_##name(TeXParser& tp, Args& args)
 #endif
-
-#ifdef GRAPHICS_DEBUG
-
-inline macro(debug) {
-  Formula::setDEBUG(true);
-  return nullptr;
-}
-
-inline macro(undebug) {
-  Formula::setDEBUG(false);
-  return nullptr;
-}
-
-#endif  // GRAPHICS_DEBUG
-
-inline macro(fatalIfCmdConflict) {
-  NewCommandMacro::_errIfConflict = args[1] == L"true";
-  return nullptr;
-}
-
-inline macro(breakEverywhere) {
-  RowAtom::_breakEveywhere = args[1] == L"true";
-  return nullptr;
-}
 
 inline macro(multirow) {
   if (!tp.isArrayMode()) throw ex_parse("Command \\multirow must used in array environment!");
@@ -64,7 +40,7 @@ inline macro(cellcolor) {
   if (!tp.isArrayMode()) throw ex_parse("Command \\cellcolor must used in array environment!");
   color c = ColorAtom::getColor(wide2utf8(args[1]));
   auto atom = sptrOf<CellColorAtom>(c);
-  ((ArrayFormula*) tp._formula)->addCellSpecifier(atom);
+  static_cast<ArrayFormula*>(tp._formula)->addCellSpecifier(atom);
   return nullptr;
 }
 
@@ -79,17 +55,6 @@ inline macro(color) {
   return nullptr;
 }
 
-inline macro(newcolumntype) {
-  MatrixAtom::defineColumnSpecifier(args[1], args[2]);
-  return nullptr;
-}
-
-inline macro(arrayrulecolor) {
-  color c = ColorAtom::getColor(wide2utf8(args[1]));
-  MatrixAtom::LINE_COLOR = c;
-  return nullptr;
-}
-
 inline macro(columnbg) {
   color c = ColorAtom::getColor(wide2utf8(args[1]));
   return sptrOf<CellColorAtom>(c);
@@ -99,7 +64,7 @@ inline macro(rowcolor) {
   if (!tp.isArrayMode()) throw ex_parse("Command \\rowcolor must used in array environment!");
   color c = ColorAtom::getColor(wide2utf8(args[1]));
   auto spe = sptrOf<CellColorAtom>(c);
-  ((ArrayFormula*) tp._formula)->addRowSpecifier(spe);
+  static_cast<ArrayFormula*>(tp._formula)->addRowSpecifier(spe);
   return nullptr;
 }
 
@@ -520,28 +485,30 @@ inline macro(backslashcr) {
   return macro_cr(tp, args);
 }
 
-inline macro(smallmatrixATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser parser(tp.isPartial(), args[1], arr, false);
+inline sptr<ArrayFormula> parseArray(const TeXParser& tp, const std::wstring& source) {
+  auto arr = sptrOf<ArrayFormula>();
+  TeXParser parser(tp.isPartial(), source, arr.get(), false);
   parser.parse();
   arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::smallMatrix);
+  return arr;
+}
+
+inline macro(smallmatrixATATenv) {
+  return sptrOf<MatrixAtom>(tp.isPartial(), parseArray(tp, args[1]), MatrixType::smallMatrix);
 }
 
 inline macro(matrixATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser parser(tp.isPartial(), args[1], arr, false);
-  parser.parse();
-  arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::matrix);
+  auto arr = parseArray(tp, args[1]);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::matrix);
 }
 
 inline macro(multicolumn) {
+  if (!tp.isArrayMode()) throw ex_parse("multicolumn requires an array");
   int n = 0;
   valueof(args[1], n);
   const std::string x = wide2utf8(args[2]);
   tp.addAtom(sptrOf<MulticolumnAtom>(n, x, Formula(tp, args[3])._root));
-  ((ArrayFormula*) tp._formula)->addCol(n);
+  static_cast<ArrayFormula*>(tp._formula)->addCol(n);
   return nullptr;
 }
 
@@ -553,102 +520,75 @@ inline macro(hdotsfor) {
   float f = 1.f;
   if (!args[2].empty()) valueof(args[2], f);
   tp.addAtom(sptrOf<HdotsforAtom>(n, f));
-  ((ArrayFormula*) tp._formula)->addCol(n);
+  static_cast<ArrayFormula*>(tp._formula)->addCol(n);
   return nullptr;
 }
 
 inline macro(arrayATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser parser(tp.isPartial(), args[2], arr, false);
-  parser.parse();
-  arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), args[1], true);
+  auto arr = parseArray(tp, args[2]);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, args[1], true);
 }
 
 inline macro(alignATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser parser(tp.isPartial(), args[1], arr, false);
-  parser.parse();
-  arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::align);
+  auto arr = parseArray(tp, args[1]);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::align);
 }
 
 inline macro(flalignATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser parser(tp.isPartial(), args[1], arr, false);
-  parser.parse();
-  arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::flAlign);
+  auto arr = parseArray(tp, args[1]);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::flAlign);
 }
 
 inline macro(alignatATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser par(tp.isPartial(), args[2], arr, false);
-  par.parse();
-  arr->checkDimensions();
+  auto arr = parseArray(tp, args[2]);
   size_t n = 0;
   valueof(args[1], n);
   if (arr->cols() != 2 * n) throw ex_parse("Bad number of equations in alignat environment!");
 
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::alignAt);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::alignAt);
 }
 
 inline macro(alignedATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser p(tp.isPartial(), args[1], arr, false);
-  p.parse();
-  arr->checkDimensions();
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::aligned);
+  auto arr = parseArray(tp, args[1]);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::aligned);
 }
 
 inline macro(alignedatATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser p(tp.isPartial(), args[2], arr, false);
-  p.parse();
-  arr->checkDimensions();
+  auto arr = parseArray(tp, args[2]);
   size_t n = 0;
   valueof(args[1], n);
   if (arr->cols() != 2 * n) {
     throw ex_parse("Bad number of equations in alignedat environment!");
   }
 
-  return sptrOf<MatrixAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MatrixType::alignedAt);
+  return sptrOf<MatrixAtom>(tp.isPartial(), arr, MatrixType::alignedAt);
 }
 
 inline macro(multlineATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser p(tp.isPartial(), args[1], arr, false);
-  p.parse();
-  arr->checkDimensions();
+  auto arr = parseArray(tp, args[1]);
   if (arr->cols() > 1) {
     throw ex_parse("Requires exact one column in multiline envrionment!");
   }
   if (arr->cols() == 0) return nullptr;
 
-  return sptrOf<MultlineAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MultiLineType::multiline);
+  return sptrOf<MultlineAtom>(tp.isPartial(), arr, MultiLineType::multiline);
 }
 
 inline macro(gatherATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser p(tp.isPartial(), args[1], arr, false);
-  p.parse();
-  arr->checkDimensions();
+  auto arr = parseArray(tp, args[1]);
   if (arr->cols() > 1) throw ex_parse("Requires exact one column in gather envrionment!");
   if (arr->cols() == 0) return nullptr;
 
   return sptrOf<MultlineAtom>(
-    tp.isPartial(), sptr<ArrayFormula>(arr), MultiLineType::gather);
+    tp.isPartial(), arr, MultiLineType::gather);
 }
 
 inline macro(gatheredATATenv) {
-  auto* arr = new ArrayFormula();
-  TeXParser p(tp.isPartial(), args[1], arr, false);
-  p.parse();
-  arr->checkDimensions();
+  auto arr = parseArray(tp, args[1]);
   if (arr->cols() > 1) throw ex_parse("Requires exact one column in gathered envrionment!");
   if (arr->cols() == 0) return nullptr;
 
-  return sptrOf<MultlineAtom>(tp.isPartial(), sptr<ArrayFormula>(arr), MultiLineType::gathered);
+  return sptrOf<MultlineAtom>(tp.isPartial(), arr, MultiLineType::gathered);
 }
 
 inline macro(shoveright) {
@@ -673,29 +613,13 @@ inline macro(makeatother) {
   return nullptr;
 }
 
-inline macro(newenvironment) {
-  int opt = 0;
-  if (!args[4].empty()) valueof(args[4], opt);
-
-  NewEnvironmentMacro::addNewEnvironment(args[1], args[2], args[3], opt);
-  return nullptr;
-}
-
-inline macro(renewenvironment) {
-  int opt = 0;
-  if (!args[4].empty()) valueof(args[4], opt);
-
-  NewEnvironmentMacro::addRenewEnvironment(args[1], args[2], args[3], opt);
-  return nullptr;
-}
-
 inline macro(fbox) {
   return sptrOf<FBoxAtom>(Formula(tp, args[1], false)._root);
 }
 
 inline macro(questeq) {
-  auto eq = SymbolAtom::get(Formula::_symbolMappings['=']);
-  auto quest = SymbolAtom::get(Formula::_symbolMappings['?']);
+  auto eq = SymbolAtom::get(Formula::_symbolMappings.at('='));
+  auto quest = SymbolAtom::get(Formula::_symbolMappings.at('?'));
   auto sq = sptrOf<ScaleAtom>(quest, 0.75f);
   auto at = sptrOf<UnderOverAtom>(eq, sq, UnitType::mu, 2.5f, true, true);
   return sptrOf<TypedAtom>(AtomType::relation, AtomType::relation, at);
@@ -933,15 +857,6 @@ inline macro(ovalbox) {
   return sptrOf<OvalAtom>(Formula(tp, args[1])._root);
 }
 
-inline macro(cornersize) {
-  float size = 0.5f;
-  valueof(args[1], size);
-  if (size <= 0 || size > 0.5f) size = 0.5f;
-  OvalAtom::_multiplier = size;
-  OvalAtom::_diameter = 0;
-  return nullptr;
-}
-
 inline macro(doublebox) {
   return sptrOf<DoubleFramedAtom>(Formula(tp, args[1])._root);
 }
@@ -993,12 +908,6 @@ inline macro(doteq) {
   return sptrOf<TypedAtom>(AtomType::relation, AtomType::relation, u);
 }
 
-inline macro(externalfont) {
-  std::string x = wide2utf8(args[1]);
-  TextRenderingBox::setFont(x);
-  return nullptr;
-}
-
 inline macro(ctext) {
   return sptrOf<TextRenderingAtom>(args[1], PLAIN);
 }
@@ -1013,20 +922,6 @@ inline macro(textbf) {
 
 inline macro(textitbf) {
   return sptrOf<TextRenderingAtom>(args[1], BOLD | ITALIC);
-}
-
-inline macro(declaremathsizes) {
-  float a, b, c, d;
-  valueof(args[1], a), valueof(args[2], b), valueof(args[3], c), valueof(args[4], d);
-  DefaultTeXFont::setMathSizes(a, b, c, c);
-  return nullptr;
-}
-
-inline macro(magnification) {
-  float x;
-  valueof(args[1], x);
-  DefaultTeXFont::setMagnification(x);
-  return nullptr;
 }
 
 inline macro(hline) {
@@ -1460,13 +1355,7 @@ macro(left);
 
 macro(intertext);
 
-macro(newcommand);
-
-macro(renewcommand);
-
 macro(raisebox);
-
-macro(definecolor);
 
 macro(sizes);
 
@@ -1475,24 +1364,6 @@ macro(romannumeral);
 macro(muskips);
 
 macro(xml);
-
-/**************************************** not implemented *****************************************/
-
-inline macro(includegraphics) {
-  return nullptr;
-}
-
-inline macro(fcscore) {
-  return nullptr;
-}
-
-inline macro(GeoGebra) {
-  return nullptr;
-}
-
-inline macro(dynamic) {
-  return nullptr;
-}
 
 }  // namespace tex
 

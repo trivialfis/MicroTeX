@@ -5,36 +5,9 @@
 #include "core/parser.h"
 #include "fonts/alphabet.h"
 #include "fonts/fonts.h"
-#include "res/parser/formula_parser.h"
 
 using namespace std;
 using namespace tex;
-
-map<wstring, sptr<Formula>> Formula::_predefinedTeXFormulas;
-
-map<UnicodeBlock, FontInfos*> Formula::_externalFontMap;
-
-float Formula::PIXELS_PER_POINT = 1.f;
-
-void Formula::_init_() {
-#ifdef HAVE_LOG
-  __dbg("%s\n", "init formula");
-#endif  // HAVE_LOG
-  // Register external alphabet
-  DefaultTeXFont::registerAlphabet(new CyrillicRegistration());
-  DefaultTeXFont::registerAlphabet(new GreekRegistration());
-#ifdef HAVE_LOG
-  __log << "elements in _symbolMappings:" << endl;
-  for (auto i : _symbolMappings)
-    __log << "\t" << i.first << "->" << i.second << endl;
-  __log << "elements in _symbolTextMappings:" << endl;
-  for (auto i : _symbolTextMappings)
-    __log << "\t" << i.first << "->" << i.second << endl;
-  __log << "elements in _symbolFormulaMappings:" << endl;
-  for (auto i : _symbolFormulaMappings)
-    __log << "\t" << i.first << "->" << i.second << endl;
-#endif  // HAVE_LOG
-}
 
 Formula::Formula(
   const TeXParser& tp,
@@ -126,57 +99,12 @@ sptr<Box> Formula::createBox(Environment& style) {
   if (_root == nullptr) return sptrOf<StrutBox>(0.f, 0.f, 0.f, 0.f);
   return _root->createBox(style);
 }
-#ifdef DEBUG
-#undef DEBUG
-#endif
-void Formula::setDEBUG(bool b) {
-  Box::DEBUG = b;
-}
 
 sptr<Formula> Formula::get(const wstring& name) {
-  auto it = _predefinedTeXFormulas.find(name);
-  if (it == _predefinedTeXFormulas.end()) {
-    auto i = _predefinedTeXFormulasAsString.find(name);
-    if (i == _predefinedTeXFormulasAsString.end())
-      throw ex_formula_not_found(wide2utf8(name));
-    auto tf = sptrOf<Formula>(i->second);
-    auto* ra = dynamic_cast<RowAtom*>(tf->_root.get());
-    if (ra == nullptr) {
-      _predefinedTeXFormulas[name] = tf;
-    }
-    return tf;
-  }
-  return it->second;
-}
-
-void Formula::setDPITarget(float dpi) {
-  PIXELS_PER_POINT = dpi / 72.f;
-}
-
-bool Formula::isRegisteredBlock(const UnicodeBlock& block) {
-  return _externalFontMap.find(block) != _externalFontMap.end();
-}
-
-FontInfos* Formula::getExternalFont(const UnicodeBlock& block) {
-  auto it = _externalFontMap.find(block);
-  FontInfos* infos = nullptr;
-  if (it == _externalFontMap.end()) {
-    infos = new FontInfos("SansSerif", "Serif");
-    _externalFontMap[block] = infos;
-  } else {
-    infos = it->second;
-  }
-  return infos;
-}
-
-void Formula::addSymbolMappings(const string& file) {
-  TeXFormulaSettingParser parser(file);
-  parser.parseSymbol(_symbolMappings, _symbolTextMappings);
-  parser.parseSymbol2Formula(_symbolFormulaMappings, _symbolTextMappings);
-}
-
-void Formula::_free_() {
-  for (auto i : _externalFontMap) delete i.second;
+  auto it = _predefinedTeXFormulasAsString.find(name);
+  if (it == _predefinedTeXFormulasAsString.end())
+    throw ex_formula_not_found(wide2utf8(name));
+  return sptrOf<Formula>(it->second);
 }
 
 /*************************************** ArrayFormula implementation ******************************/

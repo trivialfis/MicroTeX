@@ -7,7 +7,7 @@
 #include "atom/atom_basic.h"
 #include "core/parser.h"
 #include "fonts/alphabet.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -17,35 +17,6 @@ class CellSpecifier;
 
 class TeXParser;
 
-struct FontInfos {
-  const std::string _sansserif;
-  const std::string _serif;
-
-  FontInfos(std::string ss, std::string s) : _sansserif(std::move(ss)), _serif(std::move(s)) {}
-};
-
-/**
- * Represents a logical mathematical formula that will be displayed (by creating
- * a TeXRender from it and painting it) using algorithms that are based
- * on the TeX algorithms.
- * <p>
- * These formula's can be built using the built-in primitive TeX parser (methods
- * with String arguments) or using other Formula objects. Most methods have
- * (an) equivalent(s) where one or more Formula arguments are replaced with
- * string arguments. These are just shorter notations, because all they do is
- * parse the string(s) to Formula's and call an equivalent method with (a)
- * Formula argument(s). Most methods also come in 2 variants. One kind will
- * use this Formula to build another mathematical construction and then
- * change this object to represent the newly build construction. The other kind
- * will only use other Formula's (or parse strings), build a mathematical
- * construction with them and insert this newly build construction at the end of
- * this Formula. Because all the provided methods return a pointer to this
- * (modified) Formula, method chaining is also possible.
- * <p>
- * Important: All the provided methods modify this Formula object, but
- * all the Formula arguments of these methods will remain unchanged and
- * independent of this Formula object!
- */
 class Formula {
 private:
   TeXParser _parser;
@@ -53,17 +24,15 @@ private:
 public:
   std::map<std::string, std::string> _xmlMap;
   // point-to-pixel conversion
-  static float PIXELS_PER_POINT;
+  static constexpr float PIXELS_PER_POINT = 1.f;
 
   // predefined TeX formulas
-  static std::map<std::wstring, sptr<Formula>> _predefinedTeXFormulas;
   static std::map<std::wstring, std::wstring> _predefinedTeXFormulasAsString;
 
   // character-to-symbol and character-to-delimiter mappings
   static std::map<int, std::string> _symbolMappings;
   static std::map<int, std::string> _symbolTextMappings;
   static std::map<int, std::string> _symbolFormulaMappings;
-  static std::map<UnicodeBlock, FontInfos*> _externalFontMap;
 
   std::list<sptr<MiddleAtom>> _middle;
   // the root atom of the "atom tree" that represents the formula
@@ -131,27 +100,6 @@ public:
    *      if no predefined Formula is found with the given name
    */
   static sptr<Formula> get(const std::wstring& name);
-
-  /**
-   * Set the DPI of target
-   *
-   * @param dpi the target DPI
-   */
-  static void setDPITarget(float dpi);
-
-  /** Check if the given unicode-block is registered. */
-  static bool isRegisteredBlock(const UnicodeBlock& block);
-
-  static FontInfos* getExternalFont(const UnicodeBlock& block);
-
-  static void addSymbolMappings(const std::string& file);
-
-  /** Enable or disable debug mode. */
-  static void setDEBUG(bool b);
-
-  static void _init_();
-
-  static void _free_();
 
   virtual ~Formula() = default;
 };

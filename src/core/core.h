@@ -2,7 +2,6 @@
 #define CORE_H_INCLUDED
 
 #include <cstring>
-#include <stack>
 
 #include "common.h"
 #include "fonts/fonts.h"
@@ -18,27 +17,6 @@ void print_box(const sptr<Box>& box);
 
 #endif  // HAVE_LOG
 
-class BoxSplitter {
-public:
-  struct Position {
-    int _index;
-    sptr<HBox> _box;
-
-    Position(int index, const sptr<HBox>& box)
-      : _index(index), _box(box) {}
-  };
-
-private:
-  static float canBreak(std::stack<Position>& stack, const sptr<HBox>& hbox, float width);
-
-  static int getBreakPosition(const sptr<HBox>& hb, int index);
-
-public:
-  static sptr<Box> split(const sptr<Box>& box, float width, float lineSpace);
-
-  static sptr<Box> split(const sptr<HBox>& hb, float width, float lineSpace);
-};
-
 /**
  * Contains the used TeXFont-object, color settings and the current style in
  * which a formula must be drawn. It's used in the createBox-methods. Contains
@@ -46,6 +24,7 @@ public:
  */
 class Environment {
 private:
+  microtex::TextProvider* _provider;
   // current style
   TexStyle _style;
   // TeXFont used
@@ -80,10 +59,11 @@ private:
   }
 
   Environment(
-    TexStyle style, float scaleFactor,
+    microtex::TextProvider& provider, TexStyle style, float scaleFactor,
     const sptr<TeXFont>& tf,
     const std::string& textstyle, bool smallCap  //
   ) {
+    _provider = &provider;
     init();
     _style = style;
     _scaleFactor = scaleFactor;
@@ -94,14 +74,15 @@ private:
   }
 
 public:
-  Environment(TexStyle style, const sptr<TeXFont>& tf) {
+  Environment(microtex::TextProvider& provider, TexStyle style, const sptr<TeXFont>& tf) {
+    _provider = &provider;
     init();
     _style = style;
     _tf = tf;
     setInterline(UnitType::ex, 1.f);
   }
 
-  Environment(TexStyle style, const sptr<TeXFont>& tf, UnitType widthUnit, float textWidth);
+  microtex::TextProvider& provider() const { return *_provider; }
 
   inline void setInterline(UnitType unit, float len) {
     _interline = len;

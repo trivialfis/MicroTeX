@@ -126,7 +126,7 @@ AtomType RowAtom::rightType() const {
 sptr<Box> RowAtom::createBox(Environment& env) {
   auto x = env.getTeXFont();
   TeXFont& tf = *x;
-  auto* hbox = new HBox();
+  auto hbox = sptrOf<HBox>();
 
   // convert atoms to boxes and add to the horizontal box
   const int end = _elements.size() - 1;
@@ -222,7 +222,7 @@ sptr<Box> RowAtom::createBox(Environment& env) {
   }
   // reset previous atom
   _previousAtom = nullptr;
-  return sptr<Box>(hbox);
+  return hbox;
 }
 
 void RowAtom::setPreviousAtom(const sptr<Dummy>& prev) {

@@ -12,7 +12,7 @@
 #include "fonts/alphabet.h"
 #include "fonts/font_info.h"
 #include "fonts/tex_font.h"
-#include "graphic/graphic.h"
+#include "box/recorder.h"
 
 namespace tex {
 
@@ -32,10 +32,10 @@ private:
   // font related
   static std::string* _defaultTextStyleMappings;
   static std::map<std::string, std::vector<CharFont*>> _textStyleMappings;
-  static std::map<std::string, CharFont*> _symbolMappings;
+  static std::map<std::string, CharFont> _symbolMappings;
   static std::map<std::string, float> _parameters;
   static std::map<std::string, float> _generalSettings;
-  static bool _magnificationEnable;
+  static void registerAlphabets();
 
   float _factor, _size;
 
@@ -50,8 +50,6 @@ private:
   static void __default_text_style_mapping();
 
 public:
-  static std::vector<UnicodeBlock> _loadedAlphabets;
-  static std::map<UnicodeBlock, AlphabetRegistration*> _registeredAlphabets;
   // no extension part for that kind (TOP, MID, REP or BOT)
   static const int NONE;
 
@@ -84,17 +82,6 @@ public:
 
   static void __push_symbols(const __symbol_component* symbols, const int len);
 
-  static void addTeXFontDescription(const std::string& base, const std::string& file);
-
-  static void addAlphabet(AlphabetRegistration* reg);
-
-  static void addAlphabet(
-    const std::string& base,
-    const std::vector<UnicodeBlock>& alphabet,
-    const std::string& lang);
-
-  static void registerAlphabet(AlphabetRegistration* reg);
-
   inline static float getParameter(const std::string& name) {
     auto it = _parameters.find(name);
     if (it == _parameters.end()) return 0;
@@ -106,9 +93,9 @@ public:
    */
   inline static float getSizeFactor(TexStyle style) {
     if (style < TexStyle::text) return 1;
-    if (style < TexStyle::script) return _generalSettings["textfactor"];
-    if (style < TexStyle::scriptScript) return _generalSettings["scriptfactor"];
-    return _generalSettings["scriptscriptfactor"];
+    if (style < TexStyle::script) return _generalSettings.at("textfactor");
+    if (style < TexStyle::scriptScript) return _generalSettings.at("scriptfactor");
+    return _generalSettings.at("scriptscriptfactor");
   }
 
   inline float styleParam(const std::string& name, TexStyle style) {
@@ -242,19 +229,6 @@ public:
     FontInfo* info = getInfo(c.getFontCode());
     return info->getExtension(c.getChar()) != nullptr;
   }
-
-  /**
-   * Set the various sizes of the envrionment
-   */
-  static void setMathSizes(
-    float defaultSize,
-    float textStyleSize,
-    float scriptStyleSize,
-    float scriptsScriptStyleSize);
-
-  static void setMagnification(float mag);
-
-  static void enableMagnification(bool b);
 
   /**
    * initialize the class (actually load resources), must be called before use

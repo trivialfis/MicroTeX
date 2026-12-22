@@ -25,72 +25,6 @@ public:
 };
 
 /**
- * Signals that an error occurred while loading the necessary resources into
- * memory.
- */
-class ex_res_parse : public ex_tex {
-public:
-  explicit ex_res_parse(const std::string& msg)
-      : ex_tex(msg) {}
-
-  explicit ex_res_parse(const std::string& msg, const exception& cause)
-      : ex_tex(msg, cause) {}
-};
-
-/**
- * xml-parse exception
- */
-class ex_xml_parse : public ex_res_parse {
-public:
-  /**
-   * attribute problem
-   */
-  explicit ex_xml_parse(
-    const std::string& resName,
-    const std::string& elName,
-    const std::string& attrName,
-    const std::string& msg)
-      : ex_res_parse(
-          resName + ": invalid <" + elName + ">-element found: attribute '" +
-          attrName + "' " + msg) {}
-
-  /**
-   * attribute problem
-   */
-  explicit ex_xml_parse(
-    const std::string& resName,
-    const std::string& elName,
-    const std::string& attrName,
-    const std::string& msg,
-    const std::exception& cause)
-      : ex_res_parse(
-          resName + ": invalid <" + elName + ">-element found: attribute '" +
-            attrName + "' " + msg,
-          cause) {}
-  /**
-   * other exceptions
-   */
-  explicit ex_xml_parse(const std::string& resName, const exception& e) : ex_res_parse(resName, e) {}
-
-  /**
-   * required element missing
-   */
-  explicit ex_xml_parse(const std::string& resName, const std::string& elName)
-      : ex_res_parse(
-          resName + ": the required <" + elName + ">-elment not found!") {}
-
-  explicit ex_xml_parse(const std::string& msg) : ex_res_parse(msg) {}
-};
-
-/**
- * Exception while registering an alphabet
- */
-class ex_alphabet_registration : public ex_tex {
-public:
-  explicit ex_alphabet_registration(const std::string& msg) : ex_tex(msg) {}
-};
-
-/**
  * Exception while no character-to-delimiter mapping
  */
 class ex_delimiter_mapping_not_found : public ex_tex {
@@ -102,11 +36,6 @@ public:
 class ex_empty_formula : public ex_tex {
 public:
   explicit ex_empty_formula() : ex_tex("Illegal operation with an empty formula!") {}
-};
-
-class ex_font_loaded : public ex_tex {
-public:
-  explicit ex_font_loaded(const std::string& msg) : ex_tex(msg) {}
 };
 
 /**

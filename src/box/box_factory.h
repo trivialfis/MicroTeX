@@ -36,11 +36,6 @@ public:
 
 /** Responsible for creating a box containing a delimiter symbol that exists in different sizes. */
 class XLeftRightArrowFactory {
-private:
-  static sptr<Atom> MINUS;
-  static sptr<Atom> LEFT;
-  static sptr<Atom> RIGHT;
-
 public:
   static sptr<Box> create(bool left, Environment& env, float width);
 

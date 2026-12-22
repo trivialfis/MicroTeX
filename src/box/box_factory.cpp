@@ -90,19 +90,9 @@ sptr<Box> DelimiterFactory::create(const string& symbol, Environment& env, float
   return sptrOf<CharBox>(c);
 }
 
-sptr<Atom> XLeftRightArrowFactory::MINUS;
-sptr<Atom> XLeftRightArrowFactory::LEFT;
-sptr<Atom> XLeftRightArrowFactory::RIGHT;
-
 sptr<Box> XLeftRightArrowFactory::create(Environment& env, float width) {
-  // initialize
-  if (MINUS == nullptr) {
-    MINUS = SymbolAtom::get("minus");
-    LEFT = SymbolAtom::get("leftarrow");
-    RIGHT = SymbolAtom::get("rightarrow");
-  }
-  sptr<Box> left = LEFT->createBox(env);
-  sptr<Box> right = RIGHT->createBox(env);
+  auto left = SymbolAtom::get("leftarrow")->createBox(env);
+  auto right = SymbolAtom::get("rightarrow")->createBox(env);
   float swidth = left->_width + right->_width;
 
   if (width < swidth) {
@@ -112,7 +102,7 @@ sptr<Box> XLeftRightArrowFactory::create(Environment& env, float width) {
     return sptr<Box>(hb);
   }
 
-  sptr<Box> minu = SmashedAtom(MINUS, "").createBox(env);
+  auto minu = SmashedAtom(SymbolAtom::get("minus"), "").createBox(env);
   sptr<Box> kern = SpaceAtom(UnitType::mu, -3.4f, 0.f, 0.f).createBox(env);
 
   float mwidth = minu->_width + kern->_width;
@@ -136,13 +126,7 @@ sptr<Box> XLeftRightArrowFactory::create(Environment& env, float width) {
 }
 
 sptr<Box> XLeftRightArrowFactory::create(bool left, Environment& env, float width) {
-  // initialize
-  if (MINUS == nullptr) {
-    MINUS = SymbolAtom::get("minus");
-    LEFT = SymbolAtom::get("leftarrow");
-    RIGHT = SymbolAtom::get("rightarrow");
-  }
-  auto arr = left ? LEFT->createBox(env) : RIGHT->createBox(env);
+  auto arr = SymbolAtom::get(left ? "leftarrow" : "rightarrow")->createBox(env);
   float h = arr->_height;
   float d = arr->_depth;
 
@@ -152,7 +136,8 @@ sptr<Box> XLeftRightArrowFactory::create(bool left, Environment& env, float widt
     return arr;
   }
 
-  sptr<Box> minu = SmashedAtom(MINUS, "").createBox(env);
+  auto minus = SymbolAtom::get("minus");
+  auto minu = SmashedAtom(minus, "").createBox(env);
   sptr<Box> kern = SpaceAtom(UnitType::mu, -4.f, 0, 0).createBox(env);
   float mwidth = minu->_width + kern->_width;
   swidth += kern->_width;
@@ -166,7 +151,7 @@ sptr<Box> XLeftRightArrowFactory::create(bool left, Environment& env, float widt
   float sf = (width - swidth - w) / minu->_width;
 
   hb->add(SpaceAtom(UnitType::mu, -2.f * sf, 0, 0).createBox(env));
-  hb->add(ScaleAtom(MINUS, sf, 1).createBox(env));
+  hb->add(ScaleAtom(minus, sf, 1).createBox(env));
 
   if (left) {
     hb->add(0, SpaceAtom(UnitType::mu, -3.5f, 0, 0).createBox(env));
